@@ -1,70 +1,87 @@
-# flutter-admin-go
+<div align="center">
 
-一个包含 Go 后端、React 管理端和 Flutter 移动端的全栈示例项目。后端提供登录、用户、角色、菜单和按钮权限接口，使用 PostgreSQL 存储数据，数据访问层基于 GORM。
+<img src="front/mobile/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png" width="96" height="96" alt="flutter-admin-go-movie Logo" />
 
-## 项目结构
+# flutter-admin-go-movie
+
+**A full-stack video streaming platform with a Go backend, React admin console, and Flutter mobile app — HLS transcoding, RBAC, danmaku, series, AI metadata, and multi-gateway payments.**
+
+[![Release](https://img.shields.io/github/v/release/wangchaozhi/flutter-admin-go-movie?color=007aff&label=Release)](https://github.com/wangchaozhi/flutter-admin-go-movie/releases)
+[![Stars](https://img.shields.io/github/stars/wangchaozhi/flutter-admin-go-movie?style=flat&color=f59e0b)](https://github.com/wangchaozhi/flutter-admin-go-movie/stargazers)
+
+**English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
+
+[Download Latest](https://github.com/wangchaozhi/flutter-admin-go-movie/releases/latest)
+
+</div>
+
+---
+
+A full-stack video streaming project featuring a Go backend, React admin dashboard, and Flutter mobile client. The backend provides authentication, user/role/menu/button-level RBAC, video & series management, HLS transcoding, danmaku, comments & ratings, AI metadata enrichment, and multi-gateway payments, backed by PostgreSQL (GORM), MinIO, and optional Redis.
+
+## Project Structure
 
 ```text
 .
-├── docker-compose.yml                 # PostgreSQL + MinIO 本地开发环境
-├── docs/                              # 项目文档
-├── backend/                           # Go 后端模块
-│   ├── go.mod / go.sum                # 后端依赖
-│   ├── cmd/server/main.go             # Go 服务入口
+├── docker-compose.yml                 # Local PostgreSQL + MinIO development environment
+├── docs/                              # Project documentation
+├── backend/                           # Go backend module
+│   ├── go.mod / go.sum                # Go dependencies
+│   ├── cmd/server/main.go             # Go server entry point
 │   └── internal/
-│       ├── admin/                     # 管理端接口
-│       ├── auth/                      # 登录接口
-│       ├── server/                    # 路由和 CORS
-│       └── store/                     # GORM、PostgreSQL、SQL 迁移
-│           └── migrations/            # 模块化 SQL 迁移文件
-├── front/admin/                       # React + TypeScript + Vite 管理端
-└── front/mobile/                      # Flutter 移动端
+│       ├── admin/                     # Admin APIs
+│       ├── auth/                      # Authentication APIs
+│       ├── server/                    # Routing and CORS
+│       └── store/                     # GORM, PostgreSQL, SQL migrations
+│           └── migrations/            # Modular SQL migration files
+├── front/admin/                       # React + TypeScript + Vite admin console
+└── front/mobile/                      # Flutter mobile client
 ```
 
-## 文档
+## Documentation
 
-- [播放器与 HLS 链路优化记录](docs/player_optimization.md)
+- [Player & HLS Pipeline Optimization Notes](docs/player_optimization.md)
 
-## 功能概览
+## Feature Overview
 
-- 管理端 RBAC：管理员、角色、菜单和按钮权限管理，主界面菜单会根据 `admin_menus` 的父子关系、排序和图标编码动态渲染。
-- 仪表盘：登录后默认进入「仪表盘」，展示视频/类别/用户/订单总量、各状态分布、已支付收入（按币种）和热门视频（按播放量）。
-- 内容管理：视频、类别、影片资料（演员、导演、地区、年份、语言、类型）、转码任务、转码历史记录和多清晰度 HLS 资源管理。
-- 剧集/选集：支持电视剧/动漫/综艺等**多集内容**。「一集即一个视频」——`series` 表只做分组和元信息，分集复用 `videos` 表（带 `series_id`/`episode_number`），因此转码、HLS、VIP 试看、评论、弹幕、播放进度等能力对每一集自动生效。管理端「剧集」菜单可创建剧集、上传封面、从未分配视频中挑选并编号为分集（`series:create/edit/delete`）；移动端首页有「热门剧集」横向 rail，点进剧集详情页可选集播放。分集视频不会再出现在 App 的扁平视频列表里，只通过剧集入口浏览。
-- AI 元信息补全：管理端可调用 DeepSeek / OpenAI-compatible API 自动生成视频简介、看点和标签；移动端播放页展示简介、看点、标签和结构化影片资料。
-- App 管理：移动端用户资料、状态和登录密码维护。
-- 支付管理：会员套餐、单片套餐、订单列表、订单删除和**订单退款**（退款会回收会员套餐对应的 VIP 天数并把订单置为 `refunded`），订单列表会展示 App 用户名。
-- 真实支付链路（模块化,均为原生 HTTP,无第三方 SDK）：每个网关一个文件,共享 `crypto.go`（RSA 签名/验签、密钥解析、AES-GCM 解密）和幂等处理 `events.go`;回调由统一分发器 `POST /api/webhooks/{provider}`（见 `payment/webhook.go` 的 `webhookRegistry`）路由,新增网关只需加一个实现文件 + 注册表一行。已接入四个渠道:
-  - **Stripe**：Checkout Session 下单 + 退款;回调校验 `Stripe-Signature`（HMAC-SHA256 + 时间戳容差）。
-  - **PayPal**：Orders v2 下单 + 捕获 + 退款;回调调用 `verify-webhook-signature` 验签。
-  - **微信支付 v3**：Native（扫码 `code_url`）下单 + 退款;请求用商户私钥 RSA 签名,回调用 APIv3 密钥 AES-256-GCM 认证解密。
-  - **支付宝**：`alipay.trade.precreate`（扫码 `qr_code`）下单 + `alipay.trade.refund` 退款;请求 RSA2 签名,异步通知用支付宝公钥验签。
-  - 统一以 `payment_events`（`UNIQUE(provider,event_id)`）+ `markOrderPaid` 行锁做**幂等**,确认到账后发放 VIP;未配置密钥时仍可用 `mock` 渠道走通本地流程。移动端 VIP 页可选 模拟/Stripe/PayPal/微信/支付宝 五种渠道。
-- 移动端账号:支持自助**注册**（`POST /api/mobile/register`,用户名/密码/可选昵称邮箱,带按 IP 限流,注册成功自动登录）和登录后**修改密码**（`PUT /api/mobile/password`,校验当前密码;无邮件设施,暂不提供邮箱找回）。
-- 移动端：视频浏览、搜索（带本地搜索历史）、播放、收藏、观看历史、个人设置、商品和订单。
-- 评论与评分：移动端播放页可发表评论和 1–5 星评分、查看平均分和他人评论、删除自己的评论；管理端「评论」菜单可搜索并删除违规评论（`comment:delete`）。**每个用户对同一视频只保留一条评分**（数据库 `(video_id, user_id) WHERE rating > 0` 部分唯一索引 + upsert，重复评分自动覆盖，平均分不再被刷）；评论/评分发表带**按用户限流**（默认每分钟 10 次）防刷。
-- 弹幕：移动端播放页支持发送和展示**弹幕**（点播弹幕，按 `time_ms` 锚定到播放进度回放），支持滚动/顶部/底部三种模式和颜色选择；弹幕轨道用 Ticker + CustomPainter 渲染，暂停时冻结、seek 时重新对齐，并做轨道防重叠。发送带**按用户限流**（默认每分钟 20 条）。后端表 `video_danmaku` 按 `(video_id, time_ms)` 建索引；点播场景无需消息队列/实时广播。
-  - 弹幕互动（参考主流影视平台）：可**点赞**任意弹幕、**删除自己**发的弹幕。点赞用 `danmaku_likes` 表（`UNIQUE(danmaku_id,user_id)` 保证幂等）+ `video_danmaku.like_count` 反范式计数，在事务里同步；有点赞的弹幕在轨道上内联显示 `♥N`。两种交互入口：①**直接点中飞动的弹幕**——自定义 hitTest 做到「命中才拦截」：点到弹幕就把它**定住**并浮出操作卡（点赞 ❤数 / 删除自己的），**视频继续播、其他弹幕继续飞**；没点中则穿透给播放器照常显隐控制条，二者互不干扰。②播放器的「弹幕列表」面板，逐条点赞/删除。
-- 操作审计：后台所有写操作（`/api/admin` 下的 POST/PUT/DELETE）异步写入 `audit_logs`，记录执行人、方法、路径、状态码、IP 和 `request_id`；管理端「审计日志」菜单可搜索（按管理员/路径）和分页查看。
-- 数据导出：管理端订单列表支持「导出 CSV」（`GET /api/admin/orders?format=csv`，带 UTF-8 BOM，便于财务对账）。仪表盘新增「收入趋势」近 30 天按主货币的每日已支付收入柱状图。
-- 视频搜索：管理端视频列表支持按标题/ID 关键字和类别筛选；App 与管理端的视频列表接口均支持 `q` 关键字（标题，忽略大小写）、`category_id`、分页等查询参数。
-- 首页推荐：`GET /api/home` 聚合「热门（按播放量）/ 最新上架 / VIP 精选」三条横向推荐 rail，移动端首页「全部」频道展示；公开 rail 带 Redis 短缓存（30s），认证可选——携带移动端 token 时额外返回个性化「继续观看」rail（最近未看完、≥95% 视为已看完的视频，带观看进度条）。
-- 会员生命周期：`/api/mobile/profile` 返回 `days_remaining`（剩余天数）；移动端 VIP 页展示会员有效期、剩余天数与「即将到期」提醒（≤7 天）。后端有订单过期清扫任务（`payment.StartOrderExpiryJanitor`），定期把超过 `expires_at` 仍未支付的 `pending`/`paying` 订单置为 `cancelled`。会员到期按 `vip_until` 在读取时即时判定，无需额外降级任务。
+- **Admin RBAC**: Admin user, role, menu, and button-level permission management. The sidebar menu dynamically renders based on `admin_menus` hierarchy, sort order, and icon codes.
+- **Dashboard**: Default landing page after admin login showing totals for videos/categories/users/orders, status breakdowns, paid revenue by currency, 30-day daily revenue bar chart, and trending videos by views.
+- **Content Management**: Manage videos, categories, structured film metadata (actors, directors, region, year, language, genres), transcoding tasks, transcode history, and multi-resolution HLS assets.
+- **Series & Episodes**: Supports multi-episode content such as TV dramas, anime, and variety shows. Each episode is a video — the `series` table holds grouping and metadata while episodes reuse the `videos` table (with `series_id`/`episode_number`), so transcoding, HLS, VIP previews, comments, danmaku, and playback progress work automatically per episode. Admins can create series, upload covers, and assign unassigned videos as numbered episodes (`series:create/edit/delete`). The mobile home screen features a "Popular Series" horizontal rail, and episodic videos are hidden from the flat video list.
+- **AI Metadata Enrichment**: Admins can call DeepSeek / OpenAI-compatible APIs to automatically generate video synopses, highlights, and tags; the mobile player page displays synopsis, highlights, tags, and structured film metadata.
+- **App User Management**: Manage mobile user profiles, account status, and passwords.
+- **Payment Management**: VIP membership plans, single-video packages, order listing (with app username), order deletion, and **order refunds** (reclaims granted VIP days and marks orders as `refunded`).
+- **Real Payment Gateways** (modular, native HTTP, zero third-party SDKs): One file per gateway sharing `crypto.go` (RSA signing/verification, key parsing, AES-GCM decryption) and idempotent `events.go`. Webhooks are dispatched via `POST /api/webhooks/{provider}` (`webhookRegistry` in `payment/webhook.go`). Four gateways integrated:
+  - **Stripe**: Checkout Session + refund; webhook verifies `Stripe-Signature` (HMAC-SHA256 + timestamp tolerance).
+  - **PayPal**: Orders v2 create + capture + refund; webhook verifies via `verify-webhook-signature`.
+  - **WeChat Pay v3**: Native QR (`code_url`) + refund; RSA-signed requests and AES-256-GCM authenticated callback decryption.
+  - **Alipay**: `alipay.trade.precreate` (`qr_code`) + `alipay.trade.refund`; RSA2 signing and Alipay public-key webhook verification.
+  - Idempotency enforced via `payment_events` (`UNIQUE(provider,event_id)`) + `markOrderPaid` row locks. A `mock` gateway remains available locally when credentials are not configured. Mobile VIP page supports Mock / Stripe / PayPal / WeChat / Alipay.
+- **Mobile Account**: Self-service registration (`POST /api/mobile/register` with IP rate limiting and auto-login) and password change (`PUT /api/mobile/password` verifying current password; no email reset flow yet).
+- **Mobile App**: Video browsing, search (with local search history), playback, favorites, watch history, personal settings, products, and orders.
+- **Comments & Ratings**: Post comments and 1–5 star ratings on the mobile player page, view average ratings, and delete own comments; admins can search and delete comments (`comment:delete`). Each user keeps **one rating per video** (partial unique index `(video_id, user_id) WHERE rating > 0` + upsert). Rate-limited per user (default 10/min).
+- **Danmaku (Timed Comments)**: VOD danmaku anchored to `time_ms`, supporting scrolling, top, and bottom modes plus custom colors. Rendered with `Ticker` + `CustomPainter` with pause freeze, seek realignment, and track collision avoidance. Rate-limited per user (default 20/min). Stored in `video_danmaku` indexed by `(video_id, time_ms)`.
+  - **Danmaku Interaction**: Like any danmaku (`danmaku_likes` with `UNIQUE(danmaku_id,user_id)` + transactional `like_count`, displayed inline as `♥N`) and delete your own. Two entry points: (1) **Tap flying danmaku directly** — custom `hitTest` intercepts only on hit, freezing that danmaku and showing an action card while video and other danmaku keep playing; misses pass through to toggle player controls. (2) Player **Danmaku List** panel.
+- **Audit Logging**: All admin write operations (`POST`/`PUT`/`DELETE` under `/api/admin`) are asynchronously logged to `audit_logs` (actor, method, path, status, IP, `request_id`), searchable and paginated in the Admin Audit Logs view.
+- **Data Export**: Order list supports CSV export (`GET /api/admin/orders?format=csv` with UTF-8 BOM). Dashboard includes a 30-day daily paid revenue chart.
+- **Video Search**: Filter by keyword (`q`, case-insensitive title match), `category_id`, and pagination across both admin and mobile APIs.
+- **Home Recommendations**: `GET /api/home` aggregates "Trending / New Releases / VIP Picks" rails with 30s Redis caching; when authenticated with a mobile token, also returns a personalized "Continue Watching" rail (unfinished videos `< 95%` progress).
+- **VIP Lifecycle**: `/api/mobile/profile` returns `days_remaining`; mobile VIP page shows expiry date, remaining days, and expiring-soon warnings (`<= 7` days). `payment.StartOrderExpiryJanitor` periodically cancels expired `pending`/`paying` orders. VIP expiration is evaluated in real time against `vip_until`.
 
-## 环境要求
+## Prerequisites
 
 - Docker / Docker Compose
 - Go 1.26+
-- Node.js 和 npm
+- Node.js & npm
 - Flutter SDK 3.10+
 
-## 启动 PostgreSQL 和 MinIO
+## Start PostgreSQL & MinIO
 
 ```bash
 docker compose up -d postgres minio
 ```
 
-PostgreSQL 默认连接信息：
+Default PostgreSQL connection:
 
 ```text
 host=localhost
@@ -74,14 +91,14 @@ user=admin_go
 password=admin_go_password
 ```
 
-后端默认会使用上面的连接。也可以通过 `DATABASE_DSN` 覆盖：
+Override with `DATABASE_DSN` if needed:
 
 ```bash
 cd backend
 DATABASE_DSN="host=localhost port=5432 user=admin_go password=admin_go_password dbname=flutter_admin_go sslmode=disable TimeZone=Asia/Shanghai" go run ./cmd/server
 ```
 
-MinIO 默认信息：
+Default MinIO settings:
 
 ```text
 API:     http://localhost:9000
@@ -91,7 +108,7 @@ password: admin_go_password
 bucket:  admin-avatars
 ```
 
-也可以通过环境变量覆盖：
+Override via environment variables:
 
 ```text
 MINIO_ENDPOINT
@@ -101,7 +118,7 @@ MINIO_USE_SSL
 MINIO_AVATAR_BUCKET
 ```
 
-## 启动后端
+## Start the Backend
 
 ```bash
 cd backend
@@ -109,62 +126,55 @@ go mod download
 go run ./cmd/server
 ```
 
-服务默认运行在：
+Default address: `http://localhost:8080`.
 
-```text
-http://localhost:8080
-```
-
-后端配置文件在 `backend/config/*.yml`，配置读取逻辑集中在 `backend/internal/config`。通过 `APP_ENV` 选择环境：
+Config files live in `backend/config/*.yml` and are loaded in `backend/internal/config`. Select environment via `APP_ENV`:
 
 ```bash
-APP_ENV=local go run ./cmd/server # 默认，本机 PostgreSQL/Redis/MinIO
-APP_ENV=dev go run ./cmd/server   # Docker Compose 服务名 postgres/redis/minio
-APP_ENV=prod go run ./cmd/server  # 生产环境，需通过环境变量补齐连接和密钥
+APP_ENV=local go run ./cmd/server # Default: local PostgreSQL/Redis/MinIO
+APP_ENV=dev go run ./cmd/server   # Docker Compose service names postgres/redis/minio
+APP_ENV=prod go run ./cmd/server  # Production: supply connections & secrets via env vars
 ```
 
-配置仍可用环境变量覆盖，例如 `HTTP_ADDR`、`DATABASE_DSN`、`REDIS_ADDR`、`MINIO_ENDPOINT`、`JWT_SECRET`、`HLS_SECRET`。
-转码 worker 默认 `TRANSCODE_VIDEO_ENCODER=auto`，会按系统候选和实际可用性选择 GPU 编码器，不可用时回退 `libx264`。也可以显式设置 `TRANSCODE_VIDEO_ENCODER=libx264` 强制使用 CPU；可选值包括 `h264_nvenc`、`h264_qsv`、`h264_vaapi`、`h264_videotoolbox`、`h264_amf`。
+Environment overrides include `HTTP_ADDR`, `DATABASE_DSN`, `REDIS_ADDR`, `MINIO_ENDPOINT`, `JWT_SECRET`, and `HLS_SECRET`.
+The transcode worker defaults to `TRANSCODE_VIDEO_ENCODER=auto`, probing available GPU encoders and falling back to `libx264`. Set `TRANSCODE_VIDEO_ENCODER=libx264` to force CPU, or choose `h264_nvenc`, `h264_qsv`, `h264_vaapi`, `h264_videotoolbox`, or `h264_amf`.
 
-首次启动会自动执行 `backend/internal/store/migrations/*.sql`。已执行版本记录在 `schema_migrations` 表中。
-后端也会自动创建头像 bucket。用户主题、头像对象 key 和缩略图对象 key 由迁移文件写入 `admin_users` 扩展字段。
+On first startup, `backend/internal/store/migrations/*.sql` runs automatically (tracked in `schema_migrations`), and the avatar bucket is created automatically.
 
-健康检查会探测关键依赖（PostgreSQL、MinIO，以及配置了 Redis 时的 Redis），任一**必需**依赖不可用时返回 `503`，便于编排平台据此做就绪/存活判断；Redis 视为可选，不影响整体健康：
+Health check probes PostgreSQL, MinIO, and optional Redis, returning `503` if any required dependency is unavailable:
 
 ```text
-GET /api/health   # 返回 { status, dependencies: { database, object_store, redis } }
+GET /api/health   # Returns { status, dependencies: { database, object_store, redis } }
 ```
 
-## 可观测性
+## Observability
 
-后端在最外层包了一层中间件（`internal/server/middleware.go`）：
+Outer middleware (`internal/server/middleware.go`):
+- Generates a `request_id` per request, returned in `X-Request-ID` and stored in context (`server.RequestID(ctx)`).
+- Recovers from panics, returning `500` and logging an `error` entry.
+- Emits structured `log/slog` access logs (method, path, status, bytes, ip, duration): `4xx` as `warn`, `5xx` as `error`, `/api/health` as `debug`.
 
-- 为每个请求生成 `request_id` 并通过响应头 `X-Request-ID` 返回，同时写入 `context`（`server.RequestID(ctx)` 可取用）。
-- 捕获任意层 panic，返回 `500` 而不是中断连接，并记录 `error` 级日志。
-- 用 `log/slog` 打一条结构化访问日志（method、path、status、bytes、ip、duration）；`4xx` 记 `warn`、`5xx` 记 `error`、`/api/health` 记 `debug`。
+Log format switches by environment: colored text to stderr in `local`/`dev`, JSON to stdout in `prod`. Override level with `LOG_LEVEL=debug|info|warn|error`.
 
-日志格式按环境切换：`local`/`dev` 输出彩色文本到 stderr，`prod` 输出 JSON 到 stdout。可用 `LOG_LEVEL=debug|info|warn|error` 覆盖级别。
+## AI Video Metadata Enrichment
 
-## AI 视频信息补全
+The admin video list and edit panel provide an **AI Complete** button to generate and cache playback metadata in `video_ai_metadata`:
+- `synopsis`: main summary (also backfills `videos.description` if empty).
+- `highlights`: key highlights list.
+- `tags`: playback page tags.
 
-管理端视频列表和编辑面板提供「AI补全」按钮，用于生成并缓存播放页信息：
-
-- `synopsis`：主简介，会在原简介为空时自动写回 `videos.description`。
-- `highlights`：播放页「看点」列表。
-- `tags`：播放页标签。
-
-生成结果保存在 `video_ai_metadata` 表。视频自身的结构化影片资料保存在 `videos` 表，包括：
+Structured video metadata stored in `videos`:
 
 ```text
-actors        # 演员，JSON 数组
-directors     # 导演，JSON 数组
-genres        # 类型，JSON 数组
-region        # 地区
-release_year  # 年份
-language      # 语言
+actors        # Actors (JSON array)
+directors     # Directors (JSON array)
+genres        # Genres (JSON array)
+region        # Region
+release_year  # Release year
+language      # Language
 ```
 
-AI provider 目前按 OpenAI-compatible Chat Completions 抽象，默认配置指向 DeepSeek：
+OpenAI-compatible Chat Completions configuration (defaults to DeepSeek):
 
 ```bash
 AI_ENABLED=true
@@ -175,9 +185,9 @@ AI_MODEL="deepseek-v4-flash"
 AI_TIMEOUT_SECONDS=45
 ```
 
-不要把真实 API key 写入 `backend/config/*.yml` 或提交到仓库；请使用环境变量或部署平台 Secret。AI 只会根据标题、已有简介、分类、演职员、地区、年份、类型、语言、时长和分辨率等元数据生成内容；演员、导演、地区、年份、语言为空时提示词要求模型不要编造。
+Never commit real API keys to `backend/config/*.yml`; use environment variables or deployment secrets. The prompt instructs the model to rely strictly on existing metadata and avoid fabricating missing fields.
 
-## 启动管理端
+## Start the Admin Console
 
 ```bash
 cd front/admin
@@ -185,14 +195,14 @@ npm install
 npm run dev
 ```
 
-管理端默认账号：
+Default admin accounts:
 
 ```text
 admin / 123456
 operator / 123456
 ```
 
-`admin` 拥有全部菜单和按钮权限。已植入并由后端校验的按钮权限包括：
+`admin` has full menu and button permissions. Backend-enforced permissions include:
 
 ```text
 user:create / user:edit / user:delete
@@ -203,15 +213,13 @@ category:create / category:edit / category:delete
 series:create / series:edit / series:delete
 payment:product / payment:order / payment:refund
 video:create / video:edit / video:delete
-video:transcode-history    # 转码历史删除
-video:extract-history      # 提取历史删除
+video:transcode-history    # Delete transcode history
+video:extract-history      # Delete extract history
 ```
 
-这些权限**在后端按 HTTP 方法逐一校验**（见 `internal/server/router.go` 的 `requirePerm` 与 `admin.EnsurePermission`），不再依赖前端隐藏按钮：缺少权限的管理员即使直接调用接口，写操作也会返回 `403`。GET 读接口对任意已登录管理员开放。视频的上传 / 封面 / AI 补全 / 转码归类为「编辑」，需要 `video:edit`；删除视频或转码产物需要 `video:delete`。
+Permissions are enforced per HTTP method on the backend (`requirePerm` in `internal/server/router.go` and `admin.EnsurePermission`), returning `403` on unauthorized writes. `GET` read endpoints are open to authenticated admins.
 
-管理端菜单由数据库表 `admin_menus` 驱动，支持 `icon` 图标编码和 `sort_order` 排序。默认结构包含 `系统管理`、`App 管理 / 用户`、`视频管理 / 视频列表 / 类别 / 转码历史` 和 `支付`。
-
-## 启动移动端
+## Start the Mobile App
 
 ```bash
 cd front/mobile
@@ -219,56 +227,56 @@ flutter pub get
 flutter run
 ```
 
-移动端默认账号：
+Default mobile account:
 
 ```text
 user / 123456
 ```
 
-## 认证与安全
+## Authentication & Security
 
-- 管理端和移动端登录均返回 **签名 JWT**，请求时通过 `Authorization: Bearer <token>` 携带。管理端 token 12 小时过期，移动端 30 天。
-- 密码使用 **bcrypt** 哈希存储；登录时按哈希比对（同时兼容尚未迁移的旧明文行，迁移 `012_hash_passwords.sql` 会把种子密码转为哈希）。
-- 生产环境务必设置 `JWT_SECRET` 与 `HLS_SECRET`。
-- 登录接口带**失败限流**（防爆破）：按客户端 IP 计数，管理端 5 分钟内失败 5 次、移动端 10 次后临时拒绝并返回 `429`（含 `Retry-After`），登录成功即清零。限流器在配置了可用 Redis 时使用**共享计数**（多实例集群级生效），Redis 不可用时自动**降级为进程内计数**，保证 Redis 故障也不影响登录。评论/评分发表复用同一限流器（按用户）。
-- CORS 默认在 `local`/`dev` 放开（`allowed_origins: ["*"]`），生产环境应在 `config/prod.yml` 的 `allowed_origins` 或环境变量 `CORS_ALLOWED_ORIGINS`（逗号分隔）中配置白名单。
+- Both admin and mobile logins return **signed JWTs** passed via `Authorization: Bearer <token>` (admin TTL: 12h, mobile TTL: 30d).
+- Passwords are hashed with **bcrypt** (migration `012_hash_passwords.sql` hashes seeded passwords).
+- Always configure `JWT_SECRET` and `HLS_SECRET` in production.
+- Login endpoints enforce **IP-based failure rate limiting** (admin: 5 failures/5 min, mobile: 10 failures/5 min → `429` with `Retry-After`). Uses shared Redis counters when available and falls back to in-process memory automatically.
+- CORS defaults to `["*"]` in `local`/`dev`; configure `allowed_origins` in `config/prod.yml` or `CORS_ALLOWED_ORIGINS` (comma-separated) in production.
 
-## 支付网关配置
+## Payment Gateway Configuration
 
-通过环境变量提供密钥（**不要**把真实密钥写进 `config/*.yml` 或提交仓库）。未配置某渠道时，选择它下单会返回明确的「未配置」错误，本地可继续用 `mock`。
+Supply credentials via environment variables (never commit secrets to `config/*.yml`):
 
 ```text
 # Stripe
 STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET / STRIPE_SUCCESS_URL / STRIPE_CANCEL_URL
 # PayPal
 PAYPAL_CLIENT_ID / PAYPAL_CLIENT_SECRET / PAYPAL_WEBHOOK_ID / PAYPAL_BASE_URL
-# 微信支付 v3（PEM 私钥可用 \n 转义或文件内容注入）
-WECHAT_APP_ID / WECHAT_MCH_ID / WECHAT_SERIAL_NO / WECHAT_API_V3_KEY(32 字节) / WECHAT_PRIVATE_KEY / WECHAT_NOTIFY_URL
-# 支付宝（RSA2）
+# WeChat Pay v3 (PEM private key supports \n escapes or file content)
+WECHAT_APP_ID / WECHAT_MCH_ID / WECHAT_SERIAL_NO / WECHAT_API_V3_KEY(32 bytes) / WECHAT_PRIVATE_KEY / WECHAT_NOTIFY_URL
+# Alipay (RSA2)
 ALIPAY_APP_ID / ALIPAY_PRIVATE_KEY / ALIPAY_PUBLIC_KEY / ALIPAY_GATEWAY / ALIPAY_NOTIFY_URL
 ```
 
-回调地址默认 `<APP_PUBLIC_BASE_URL>/api/webhooks/{provider}`，微信/支付宝可用各自的 `*_NOTIFY_URL` 覆盖。
+Default webhook URL: `<APP_PUBLIC_BASE_URL>/api/webhooks/{provider}` (WeChat/Alipay can override via `*_NOTIFY_URL`).
 
-## 后端接口
+## Backend API Endpoints
 
-认证相关：
-
-```text
-POST   /api/admin/login                 # 管理端登录，返回 JWT
-POST   /api/mobile/login                # 移动端登录，返回 JWT
-POST   /api/mobile/register             # 移动端自助注册，返回 JWT（带 IP 限流）
-PUT    /api/mobile/password             # 移动端修改密码（需移动端 JWT，校验当前密码）
-GET    /api/health                      # 健康检查（探测 DB/MinIO/Redis）
-```
-
-管理端 - 仪表盘（需管理员 JWT）：
+Authentication:
 
 ```text
-GET    /api/admin/stats                   # 视频/类别/用户/订单统计、已支付收入、热门视频
+POST   /api/admin/login                 # Admin login (returns JWT)
+POST   /api/mobile/login                # Mobile login (returns JWT)
+POST   /api/mobile/register             # Mobile self-registration (IP rate-limited)
+PUT    /api/mobile/password             # Mobile password change (Mobile JWT)
+GET    /api/health                      # Health check (DB/MinIO/Redis)
 ```
 
-管理端 - 个人资料（需管理员 JWT）：
+Admin — Dashboard (Admin JWT):
+
+```text
+GET    /api/admin/stats                 # Counts, paid revenue, trending videos
+```
+
+Admin — Profile (Admin JWT):
 
 ```text
 GET    /api/admin/profile
@@ -277,7 +285,7 @@ POST   /api/admin/profile/avatar
 GET    /api/admin/profile/assets/{avatar|thumbnail}
 ```
 
-管理端 - RBAC（按按钮权限校验）：
+Admin — RBAC (button-permission enforced):
 
 ```text
 GET|POST          /api/admin/users
@@ -288,16 +296,16 @@ GET|POST          /api/admin/menus
 PUT|DELETE        /api/admin/menus/{id}
 ```
 
-管理端 - 业务管理（需管理员 JWT）：
+Admin — Business Management (Admin JWT):
 
 ```text
 GET|POST          /api/admin/app-users
 PUT|DELETE        /api/admin/app-users/{id}
 GET|POST          /api/admin/products
 PUT|DELETE        /api/admin/products/{id}
-GET               /api/admin/orders               # 支持 ?status= 过滤、?format=csv 导出
+GET               /api/admin/orders               # ?status= filter, ?format=csv export
 DELETE            /api/admin/orders/{id}
-POST              /api/admin/orders/{id}/refund   # 退款，需 payment:refund
+POST              /api/admin/orders/{id}/refund   # Refund (requires payment:refund)
 GET|POST          /api/admin/videos
 GET|PUT|DELETE    /api/admin/videos/{id}
 POST              /api/admin/videos/{id}/upload
@@ -310,17 +318,17 @@ GET               /api/admin/video/transcode-tasks
 DELETE            /api/admin/video/transcode-tasks/{id}
 GET|POST          /api/admin/categories
 PUT|DELETE        /api/admin/categories/{id}
-GET|POST          /api/admin/series                # 剧集列表 / 新建（POST 需 series:create）
-GET|PUT|DELETE    /api/admin/series/{id}           # 剧集详情（含分集）/ 编辑 / 删除（需 series:edit / series:delete）
-POST              /api/admin/series/{id}/cover     # 上传剧集封面（series:edit）
-GET|POST          /api/admin/series/{id}/episodes  # 分集列表 / 关联一个视频为分集（POST 需 series:edit）
-DELETE            /api/admin/series/{id}/episodes/{videoId}  # 解除分集关联（series:edit）
-GET               /api/admin/comments              # 评论审核列表，支持 q 搜索
-DELETE            /api/admin/comments/{id}         # 删除评论，需 comment:delete
-GET               /api/admin/audit-logs            # 操作审计日志，支持 q（管理员/路径）+ 分页
+GET|POST          /api/admin/series                # List / create (series:create)
+GET|PUT|DELETE    /api/admin/series/{id}           # Detail / edit / delete (series:edit / series:delete)
+POST              /api/admin/series/{id}/cover     # Upload cover (series:edit)
+GET|POST          /api/admin/series/{id}/episodes  # List / bind episode (series:edit)
+DELETE            /api/admin/series/{id}/episodes/{videoId}  # Unbind episode (series:edit)
+GET               /api/admin/comments              # Comment moderation (supports q)
+DELETE            /api/admin/comments/{id}         # Delete comment (comment:delete)
+GET               /api/admin/audit-logs            # Audit logs (supports q + pagination)
 ```
 
-移动端（需移动端 JWT）：
+Mobile (Mobile JWT):
 
 ```text
 GET               /api/mobile/profile
@@ -330,14 +338,14 @@ DELETE            /api/mobile/favorites/{videoId}
 GET|PUT           /api/mobile/settings
 ```
 
-App 公开 / 播放：
+App Public / Playback:
 
 ```text
 GET    /api/categories
-GET    /api/home                            # 首页推荐聚合：热门/最新/VIP 精选
-GET    /api/series                          # 剧集列表（公开，排除已下架）
-GET    /api/series/{id}                      # 剧集详情 + 已就绪分集列表（公开）
-GET    /api/series/{id}/cover                # 剧集封面（公开）
+GET    /api/home                            # Home rails: Trending / New / VIP Picks
+GET    /api/series                          # Published series list
+GET    /api/series/{id}                     # Series detail + ready episodes
+GET    /api/series/{id}/cover               # Series cover
 GET    /api/products
 POST   /api/orders
 GET    /api/orders/{orderNo}
@@ -346,19 +354,19 @@ GET    /api/videos/{id}
 GET    /api/videos/{id}/play
 GET    /api/videos/{id}/cover
 POST   /api/videos/{id}/progress
-GET    /api/videos/{id}/comments          # 评论列表 + 评分汇总（公开）
-POST   /api/videos/{id}/comments          # 发表评论/评分（移动端 JWT）
-DELETE /api/mobile/comments/{id}          # 删除自己的评论（移动端 JWT）
-GET    /api/videos/{id}/danmaku           # 弹幕列表，按 time_ms 排序（公开；带 token 时附带 liked 标记）
-POST   /api/videos/{id}/danmaku           # 发送弹幕（移动端 JWT，按用户限流）
-DELETE /api/mobile/danmaku/{id}           # 删除自己的弹幕（移动端 JWT）
-POST   /api/mobile/danmaku/{id}/like      # 点赞/取消点赞弹幕（移动端 JWT，幂等切换）
+GET    /api/videos/{id}/comments            # Comments + rating summary
+POST   /api/videos/{id}/comments            # Post comment/rating (Mobile JWT)
+DELETE /api/mobile/comments/{id}            # Delete own comment (Mobile JWT)
+GET    /api/videos/{id}/danmaku             # Danmaku list sorted by time_ms
+POST   /api/videos/{id}/danmaku             # Send danmaku (Mobile JWT, rate-limited)
+DELETE /api/mobile/danmaku/{id}             # Delete own danmaku (Mobile JWT)
+POST   /api/mobile/danmaku/{id}/like        # Toggle like on danmaku (Mobile JWT)
 GET    /api/hls/{...}/master.m3u8
 GET    /api/hls/{...}/index.m3u8
-POST   /api/webhooks/{provider}           # 网关回调统一分发：stripe|paypal|wechat|alipay（各自验签后确认到账）
+POST   /api/webhooks/{provider}             # Unified webhook: stripe|paypal|wechat|alipay
 ```
 
-统一响应格式：
+Standard response format:
 
 ```json
 {
@@ -368,7 +376,7 @@ POST   /api/webhooks/{provider}           # 网关回调统一分发：stripe|pa
 }
 ```
 
-## 常用命令
+## Common Commands
 
 ```bash
 # PostgreSQL + MinIO
@@ -376,17 +384,17 @@ docker compose up -d postgres minio
 docker compose logs -f postgres
 docker compose logs -f minio
 
-# 后端
+# Backend
 cd backend
 go run ./cmd/server
 go test ./...
 
-# 管理端
+# Admin Console
 cd front/admin
 npm run dev
 npm run build
 
-# 移动端
+# Mobile App
 cd front/mobile
 flutter run
 ```
