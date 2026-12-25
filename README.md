@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="front/mobile/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png" width="96" height="96" alt="flutter-admin-go-movie Logo" />
+<img src="docs/cover.png" alt="flutter-admin-go-movie cover" width="800" />
 
 # flutter-admin-go-movie
 
